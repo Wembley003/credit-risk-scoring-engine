@@ -1,9 +1,9 @@
 -- Medidas DAX para el modelo de Power BI sobre
 -- Fact_Scorecard_WoE_PSI_KS (tabla estrella por banda de score,
 -- regenerada por scripts/run_validation.py con números reales).
--- La tabla trae 4 bandas con solicitudes (la banda 05 Super Prime
--- 740-850 está vacía: esta calibración no alcanza scores arriba de
--- 689, ver README).
+-- La tabla trae 3 bandas con solicitudes (las bandas 04 Prime y
+-- 05 Super Prime están vacías: esta calibración no alcanza scores
+-- arriba de 655, ver README).
 
 Total Solicitudes Evaluadas =
     SUM ( Fact_Scorecard_WoE_PSI_KS[Solicitudes_Evaluadas] )
@@ -32,7 +32,7 @@ PD Observada Ponderada =
 
 -- Brecha de calibración: PD observada menos PD calibrada, en
 -- puntos porcentuales. Positiva = el motor subestima el default
--- en esa población (en la sintética de semilla 42, +3.82 pp en
+-- en esa población (en la producción 2015-2018, +0.87 pp en
 -- promedio: ver README, sección Resultados).
 Brecha Calibracion PD pp =
     ( [PD Observada Ponderada] - [PD Promedio Ponderada Scorecard] ) * 100

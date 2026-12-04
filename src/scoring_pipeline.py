@@ -65,8 +65,12 @@ def validate_bronze(df: pd.DataFrame) -> pd.DataFrame:
     """Valida el Bronce antes de puntuar.
 
     Reglas: columnas requeridas presentes, sin nulos en ellas,
-    ingreso y monto positivos, plazo positivo, mora no negativa.
-    Devuelve una copia; el Bronce original no se modifica.
+    ingreso no negativo, monto y plazo positivos, mora no negativa.
+    El ingreso puede ser 0: LendingClub registra annual_inc = 0
+    en 13 préstamos (ingreso no declarado) y el motor los tasa
+    con DTI 1.0, el máximo — un ingreso cero no es un dato roto,
+    es un acreditado sin ingreso declarado. Devuelve una copia;
+    el Bronce original no se modifica.
     """
     missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
     if missing:
@@ -74,8 +78,8 @@ def validate_bronze(df: pd.DataFrame) -> pd.DataFrame:
     working = df.copy()
     if working[list(REQUIRED_COLUMNS)].isna().any().any():
         raise ValueError("Bronce con nulos en columnas requeridas")
-    if (working["ingreso_mensual_neto"] <= 0).any():
-        raise ValueError("ingreso_mensual_neto debe ser > 0")
+    if (working["ingreso_mensual_neto"] < 0).any():
+        raise ValueError("ingreso_mensual_neto no puede ser negativo")
     if (working["monto_solicitado"] <= 0).any():
         raise ValueError("monto_solicitado debe ser > 0")
     if (working["plazo_meses"] <= 0).any():
@@ -107,11 +111,14 @@ def gold_validation(silver: pd.DataFrame, target_col: str = "default_observado",
     """Oro de validación: KS, AUROC, Gini e IV por variable.
 
     Necesita la columna de default observado (0/1) en la Plata.
-    Si se pasa `reference_scores` (scores de desarrollo), calcula
-    además el PSI contra la Plata actual.
+    Las filas sin desenlace (Late / En gracia, default NaN) se
+    excluyen: no son ni buenas ni malas y no pueden entrar en el
+    KS ni en el IV. Si se pasa `reference_scores` (scores de
+    desarrollo), calcula además el PSI contra la Plata actual.
     """
     if target_col not in silver.columns:
         raise ValueError(f"Plata sin columna de default observado: {target_col}")
+    silver = silver.dropna(subset=[target_col])
     y_true = silver[target_col].to_numpy()
     pd_scores = (silver["probabilidad_default_12m_pct"].to_numpy() / 100.0)
     metrics = CreditScoringEngine.compute_ks_and_gini(y_true, pd_scores)
@@ -194,15 +201,18 @@ def gold_score_band_table(silver: pd.DataFrame,
     # KS acumulado por banda: separación entre buenos y malos hasta
     # el final de esa banda, en el orden de peor a mejor score. Se
     # asigna por etiqueta de banda, no por posición: una banda puede
-    # venir vacía y no debe desplazar a las demás.
+    # venir vacía y no debe desplazar a las demás. Solo entran los
+    # préstamos resueltos: un préstamo sin desenlace no es ni bueno
+    # ni malo y no puede ordenar el KS.
     if "default_observado" in silver.columns:
-        y = silver["default_observado"].to_numpy()
-        order = np.argsort(silver["score"].to_numpy())
+        resolved = silver.dropna(subset=["default_observado"])
+        y = resolved["default_observado"].to_numpy()
+        order = np.argsort(resolved["score"].to_numpy())
         y_sorted = y[order]
         cum_bad = np.cumsum(y_sorted == 1) / max((y_sorted == 1).sum(), 1)
         cum_good = np.cumsum(y_sorted == 0) / max((y_sorted == 0).sum(), 1)
         ks_curve = np.abs(cum_bad - cum_good)
-        sorted_scores = np.sort(silver["score"].to_numpy())
+        sorted_scores = np.sort(resolved["score"].to_numpy())
         band_ends = {"01_Subprime_Critico": 550, "02_Subprime_Revision": 620,
                      "03_Near_Prime": 680, "04_Prime": 740, "05_Super_Prime": 851}
         ks_by_band = {}

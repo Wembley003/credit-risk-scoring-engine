@@ -25,7 +25,7 @@ from src.scoring_pipeline import (
 )
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-DEV_CSV = ROOT / "data" / "applicants_synthetic_seed42.csv"
+BRONZE_CSV = ROOT / "data" / "lendingclub_applicants.csv"
 SHARED_PORTFOLIO = (
     ROOT.parent / "spark-credit-risk-etl" / "data" / "portfolio_sample.csv"
 )
@@ -36,16 +36,30 @@ def test_validate_bronze_rejects_missing_columns_and_bad_values():
     with pytest.raises(ValueError, match="Columnas faltantes"):
         validate_bronze(df)
     bad_income = pd.DataFrame([{
+        "ingreso_mensual_neto": -1000, "monto_solicitado": 100000,
+        "plazo_meses": 12, "deudas_actuales_mensuales": 0,
+        "max_dias_mora_historica": 0, "antiguedad_crediticia_meses": 12,
+        "estabilidad_laboral_meses": 12}])
+    with pytest.raises(ValueError, match="negativo"):
+        validate_bronze(bad_income)
+
+
+def test_validate_bronze_accepts_zero_income():
+    # LendingClub registra annual_inc = 0 en 13 préstamos (ingreso
+    # no declarado): el Bronce los acepta y el motor los tasa con
+    # DTI 1.0. Un ingreso cero no es un dato roto.
+    df = pd.DataFrame([{
         "ingreso_mensual_neto": 0, "monto_solicitado": 100000,
         "plazo_meses": 12, "deudas_actuales_mensuales": 0,
         "max_dias_mora_historica": 0, "antiguedad_crediticia_meses": 12,
         "estabilidad_laboral_meses": 12}])
-    with pytest.raises(ValueError, match="ingreso_mensual_neto"):
-        validate_bronze(bad_income)
+    assert len(validate_bronze(df)) == 1
+    silver = score_to_silver(validate_bronze(df))
+    assert silver["ratio_dti_pct"].iloc[0] == 100.0
 
 
 def test_score_to_silver_scores_every_row_once():
-    bronze = validate_bronze(load_bronze(DEV_CSV).head(50))
+    bronze = validate_bronze(load_bronze(BRONZE_CSV).head(50))
     silver = score_to_silver(bronze)
     assert len(silver) == 50
     for col in ("score", "probabilidad_default_12m_pct", "ifrs9_stage",
@@ -58,7 +72,7 @@ def test_score_to_silver_scores_every_row_once():
 
 
 def test_gold_el_by_stage_sums_to_total_el():
-    out = run_pipeline(DEV_CSV)
+    out = run_pipeline(BRONZE_CSV)
     silver = out["silver"]
     el_by_stage = out["gold"]["el_by_stage"]
     assert abs(el_by_stage["el_mxn"].sum()
@@ -69,7 +83,7 @@ def test_gold_el_by_stage_sums_to_total_el():
 
 
 def test_gold_score_band_table_sums_applications():
-    out = run_pipeline(DEV_CSV)
+    out = run_pipeline(BRONZE_CSV)
     table = out["gold"]["score_band_table"]
     assert table["Solicitudes_Evaluadas"].sum() == len(out["silver"])
     # La PD calibrada cae al subir de banda: el score ordena.
@@ -77,11 +91,16 @@ def test_gold_score_band_table_sums_applications():
 
 
 def test_gold_validation_returns_ks_gini_and_iv():
-    out = run_pipeline(DEV_CSV)
+    # Cartera real: el motor ordena poco (KS 0.0970, AUROC 0.5606)
+    # y el DTI es la única variable con IV medio (0.1016). Las
+    # bandas son anchas a propósito: el test caza que la
+    # validación se rompa, no el cuarto decimal.
+    out = run_pipeline(BRONZE_CSV)
     validation = out["gold"]["validation"]
-    assert 0.20 < validation["ks_auroc_gini"]["ks_statistic"] < 0.50
-    assert 0.60 < validation["ks_auroc_gini"]["auroc"] < 0.75
-    assert validation["iv_por_variable"]["max_dias_mora_historica"] > 0.30
+    assert 0.05 < validation["ks_auroc_gini"]["ks_statistic"] < 0.20
+    assert 0.50 < validation["ks_auroc_gini"]["auroc"] < 0.65
+    assert validation["iv_por_variable"]["ratio_dti_pct"] > 0.10
+    assert validation["iv_por_variable"]["max_dias_mora_historica"] < 0.02
 
 
 def test_el_formula_reconciles_with_shared_24_loan_portfolio():
@@ -95,11 +114,12 @@ def test_el_formula_reconciles_with_shared_24_loan_portfolio():
     el = (df["ead"] * df["pd"] * df["lgd"]).sum()
     assert df["ead"].sum() == 17955000.0
     assert round(float(el), 2) == 358595.0
-    # La misma aritmética que usa el motor, crédito por crédito.
+    # La misma aritmética que usa el motor, crédito por crédito
+    # (caso A recalibrado: EL $9,818.83).
     engine = CreditScoringEngine()
     assert engine.evaluate_applicant({
         "ingreso_mensual_neto": 58000, "monto_solicitado": 180000,
         "plazo_meses": 24, "deudas_actuales_mensuales": 6500,
         "max_dias_mora_historica": 0, "antiguedad_crediticia_meses": 48,
         "estabilidad_laboral_meses": 30,
-        "lgd_severidad": 0.45})["expected_loss_ecl_mxn"] == 2881.27
+        "lgd_severidad": 0.45})["expected_loss_ecl_mxn"] == 9818.83

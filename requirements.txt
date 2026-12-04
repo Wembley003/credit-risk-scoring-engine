@@ -5,3 +5,7 @@ pandas>=2.0.0
 scipy>=1.10.0
 
 pytest>=7.0.0
+
+# Solo para scripts/build_bronze_lendingclub.py (leer el parquet
+# verificado de LendingClub). El motor y el pipeline no lo usan.
+pyarrow>=14.0.0

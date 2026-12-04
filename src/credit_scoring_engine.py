@@ -3,14 +3,18 @@ Motor de reglas de scoreo crediticio + staging IFRS 9.
 
 Qué es esto, sin adornos: un motor de reglas, no un modelo estimado.
 Nadie corrió una regresión logística sobre una cartera real para sacar
-estos pesos. El logit es un intercepto (-1.8) más ajustes por tramos
+estos pesos. El logit es un intercepto más ajustes por tramos
 (DTI, días de mora, antigüedad, estabilidad laboral) fijados por
 criterio de riesgo, y la PD sale de ese logit por la sigmoide. Lo que
 sí es real: la aritmética es la misma que corre en producción en el
 API Java espejo (`credit-risk-scoring-api-java`, `ScoringService.java`),
-caso por caso, con los mismos números. Este módulo es el gemelo en
-Python de ese servicio; si los dos discrepan en una solicitud, el bug
-está en uno de los dos y los tests de paridad lo cazan.
+caso por caso, con los mismos números; y el intercepto se recalibró
+el 4 dic 2026 sobre 50,000 préstamos reales de LendingClub, de modo
+que la PD media predicha (19.14%) casi iguala la tasa de default
+observada (19.41%). Ver `docs/recalibration-2026-12-04.md`. Este
+módulo es el gemelo en Python de ese servicio; si los dos discrepan
+en una solicitud, el bug está en uno de los dos y los tests de
+paridad lo cazan.
 
 La física del asunto, en dos ideas:
 
@@ -69,7 +73,17 @@ TARGET_ODDS = 10.0        # Odds buenas:malas en el score base. (10:1,
                           # código traía 10.0. El código manda; el
                           # README mentía. Corregido, ver README.)
 ANNUAL_RATE = 0.35        # Tasa nominal anual para construir la cuota.
-LOGIT_INTERCEPT = -1.8    # El prior, antes de pesar ninguna evidencia.
+LOGIT_INTERCEPT = -1.2069  # El prior, antes de pesar ninguna evidencia.
+# Recalibrado el 4 dic 2026 sobre 50,000 préstamos reales de
+# LendingClub (era -1.8 con datos sintéticos): corrección de nivel,
+# no un modelo nuevo. Los pesos por banda no se tocaron. Con el
+# intercepto viejo el motor predecía una PD media de 12.96% contra
+# un default observado de 19.41%; con -1.2069 predice 19.14%.
+# Cada score baja 34.25 puntos; el mejor alcanzable es 655 y el
+# umbral de aprobación automática (680) queda fuera de alcance:
+# ningún perfil se auto-aprueba por ahora, y bajar el umbral para
+# recuperarlo sería aprobar créditos más riesgosos con el mismo
+# sello. Ver docs/recalibration-2026-12-04.md.
 
 DTI_HIGH = 0.50           # DTI > 50%: +1.35 al logit.
 DTI_HIGH_WEIGHT = 1.35
@@ -338,6 +352,15 @@ class CreditScoringEngine:
         """
         working = df[[feature_col, target_col]].copy()
         working["bucket"] = pd.qcut(working[feature_col], q=bins, duplicates="drop")
+        if working["bucket"].nunique() < 2:
+            # La variable tiene tan pocos valores distintos que los
+            # quintiles colapsan en un solo tramo y el IV saldría 0
+            # por construcción, no por falta de señal. Le pasa al
+            # proxy de mora: solo toma 0/45/120 y el 67% de la
+            # cartera es 0, así que hasta el percentil 60 sigue
+            # siendo 0. En ese caso el tramo natural es el valor
+            # mismo: un tramo por valor distinto.
+            working["bucket"] = working[feature_col].astype(str)
         grouped = working.groupby("bucket", observed=False)[target_col].agg(["count", "sum"])
         grouped.columns = ["total", "bads"]
         grouped["goods"] = grouped["total"] - grouped["bads"]
