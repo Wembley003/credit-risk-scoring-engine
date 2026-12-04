@@ -1,0 +1,143 @@
+{
+  "semilla_desarrollo": 42,
+  "n_desarrollo": 2000,
+  "semilla_produccion": 43,
+  "n_produccion": 1000,
+  "nota": "Poblaciones SINTETICAS. El default observado se genera con un logit separado del scorecard (ver docstring).",
+  "tasa_default_observada_desarrollo_pct": 16.65,
+  "tasa_default_observada_produccion_pct": 16.5,
+  "ks_auroc_gini_desarrollo": {
+    "ks_statistic": 0.2957,
+    "auroc": 0.6695,
+    "gini_coefficient": 0.3391
+  },
+  "iv_por_variable_desarrollo": {
+    "ratio_dti_pct": 0.0492,
+    "max_dias_mora_historica": 0.349,
+    "antiguedad_crediticia_meses": 0.0521,
+    "estabilidad_laboral_meses": 0.0106
+  },
+  "psi_desarrollo_vs_produccion": {
+    "psi": 0.01,
+    "drift_status": "STABLE_NO_DRIFT"
+  },
+  "score_rango_desarrollo": [
+    366,
+    689
+  ],
+  "score_media_desarrollo": 604.3,
+  "pd_media_calibrada_desarrollo_pct": 12.83,
+  "el_total_desarrollo_mxn": 31393715.59,
+  "ead_total_desarrollo_mxn": 321247617.87,
+  "el_por_stage_desarrollo_mxn": [
+    {
+      "ifrs9_stage": "STAGE_1_PERFORMING_12M",
+      "creditos": 855,
+      "ead_mxn": 123673889.36,
+      "el_mxn": 2236587.71,
+      "el_sobre_ead_pct": 1.81
+    },
+    {
+      "ifrs9_stage": "STAGE_2_LIFETIME_SICR",
+      "creditos": 993,
+      "ead_mxn": 173802921.55,
+      "el_mxn": 18090405.67,
+      "el_sobre_ead_pct": 10.41
+    },
+    {
+      "ifrs9_stage": "STAGE_3_DEFAULT",
+      "creditos": 152,
+      "ead_mxn": 23770806.96,
+      "el_mxn": 11066722.21,
+      "el_sobre_ead_pct": 46.56
+    }
+  ],
+  "decisiones_desarrollo": {
+    "APROBADO_CONDICIONADO": 1064,
+    "REVISION_MANUAL": 423,
+    "RECHAZADO": 323,
+    "APROBADO_AUTOMATICO": 190
+  },
+  "tabla_bandas_produccion": [
+    {
+      "Banda_Score_FICO": "01_Subprime_Critico",
+      "Rango_Puntos": "300-549",
+      "Decision_Motor": "RECHAZADO",
+      "Solicitudes_Evaluadas": 192,
+      "Tasa_Aprobacion_Pct": 0.0,
+      "PD_Calibrada_Logit": 0.413,
+      "PD_Observada": 0.375,
+      "PSI_Banda": 0.0008,
+      "DTI_Promedio_Pct": 41.48,
+      "KS_Separacion_Acumulada": 0.2927
+    },
+    {
+      "Banda_Score_FICO": "02_Subprime_Revision",
+      "Rango_Puntos": "550-619",
+      "Decision_Motor": "REVISION_MANUAL",
+      "Solicitudes_Evaluadas": 365,
+      "Tasa_Aprobacion_Pct": 41.1,
+      "PD_Calibrada_Logit": 0.1135,
+      "PD_Observada": 0.1507,
+      "PSI_Banda": 0.0012,
+      "DTI_Promedio_Pct": 40.66,
+      "KS_Separacion_Acumulada": 0.2547
+    },
+    {
+      "Banda_Score_FICO": "03_Near_Prime",
+      "Rango_Puntos": "620-679",
+      "Decision_Motor": "APROBADO_CONDICIONADO",
+      "Solicitudes_Evaluadas": 362,
+      "Tasa_Aprobacion_Pct": 100.0,
+      "PD_Calibrada_Logit": 0.0412,
+      "PD_Observada": 0.0884,
+      "PSI_Banda": 0.0009,
+      "DTI_Promedio_Pct": 30.38,
+      "KS_Separacion_Acumulada": 0.0535
+    },
+    {
+      "Banda_Score_FICO": "04_Prime",
+      "Rango_Puntos": "680-739",
+      "Decision_Motor": "APROBADO_AUTOMATICO",
+      "Solicitudes_Evaluadas": 81,
+      "Tasa_Aprobacion_Pct": 100.0,
+      "PD_Calibrada_Logit": 0.0208,
+      "PD_Observada": 0.0741,
+      "PSI_Banda": 0.0022,
+      "DTI_Promedio_Pct": 19.61,
+      "KS_Separacion_Acumulada": 0.0
+    }
+  ],
+  "reconciliacion_cartera_compartida_24_creditos": {
+    "fuente": "spark-credit-risk-etl/data/portfolio_sample.csv (cartera compartida)",
+    "creditos": 24,
+    "ead_total_mxn": 17955000.0,
+    "el_total_mxn": 358595.0,
+    "por_segmento": [
+      {
+        "segmento": "Consumo",
+        "creditos": 6,
+        "ead_mxn": 1200000.0,
+        "el_mxn": 52620.0
+      },
+      {
+        "segmento": "Hipotecario",
+        "creditos": 6,
+        "ead_mxn": 6150000.0,
+        "el_mxn": 44925.0
+      },
+      {
+        "segmento": "PyME",
+        "creditos": 6,
+        "ead_mxn": 9900000.0,
+        "el_mxn": 192900.0
+      },
+      {
+        "segmento": "Tarjeta",
+        "creditos": 6,
+        "ead_mxn": 705000.0,
+        "el_mxn": 68150.0
+      }
+    ]
+  }
+}

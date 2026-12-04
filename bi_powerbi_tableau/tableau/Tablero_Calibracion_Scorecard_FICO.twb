@@ -1,5 +1,89 @@
-﻿<?xml version='1.0' encoding='utf-8' ?>
-<workbook original-version='18.1' source-build='2024.1.0' version='18.1'>
-  <datasources><datasource caption='Fact_Scorecard_WoE_PSI_KS' inline='true' name='federated.scoring_fico' version='18.1'><connection class='federated'><named-connections><named-connection caption='Fact_Scorecard_WoE_PSI_KS' name='textscan.scoring'><connection class='textscan' directory='../datasets_estrella' filename='Fact_Scorecard_WoE_PSI_KS.csv' /></named-connection></named-connections></connection></datasource></datasources>
-  <worksheets><worksheet name='1_Curva_Calibracion_Score_vs_PD'><table /></worksheet><worksheet name='2_Poder_Discriminante_KS_ROC_IV'><table /></worksheet><worksheet name='3_Monitoreo_Drift_PSI_Cortes_Decision'><table /></worksheet></worksheets>
+<?xml version='1.0' encoding='utf-8' ?>
+<!--
+  Tablero de calibración del scorecard (Tableau Desktop, .twb).
+
+  Datasource: el CSV estrella Fact_Scorecard_WoE_PSI_KS.csv, regenerado
+  por scripts/run_validation.py con números reales de la población
+  sintética (semilla 42 desarrollo / 43 producción). Tres hojas:
+  1. Curva de calibración score-PD (PD calibrada vs PD observada por banda)
+  2. Poder discriminatorio KS (separación acumulada por banda)
+  3. Estabilidad PSI (contribución por banda, desarrollo vs producción)
+
+  Honestidad: este .twb se escribió a mano con los campos reales del
+  CSV y se verificó como XML bien formado; no se abrió en Tableau
+  Desktop en esta máquina. Para usarlo, abre el .twb en Tableau
+  Desktop y reconecta el datasource al CSV si la ruta relativa no
+  resuelve. La banda 05 Super Prime (740-850) no trae solicitudes:
+  esta calibración no alcanza scores arriba de 689.
+-->
+<workbook version='18.1' source-platform='win' source-product='Tableau Desktop'>
+  <preferences>
+    <preference name='ui.language' value='es-ES' />
+  </preferences>
+  <datasources>
+    <datasource caption='Fact_Scorecard_WoE_PSI_KS' inline='true' name='textscan.1' version='18.1'>
+      <connection class='textscan' dbname='' filename='../datasets_estrella/Fact_Scorecard_WoE_PSI_KS.csv' odbc-connect-string-extras='' server='' username=''>
+        <relation name='Fact_Scorecard_WoE_PSI_KS' table='[Fact_Scorecard_WoE_PSI_KS#csv]' type='table' />
+      </connection>
+      <column caption='Banda Score FICO' datatype='string' name='[Banda_Score_FICO]' role='dimension' type='ordinal' />
+      <column caption='Rango Puntos' datatype='string' name='[Rango_Puntos]' role='dimension' type='ordinal' />
+      <column caption='Decisión Motor' datatype='string' name='[Decision_Motor]' role='dimension' type='ordinal' />
+      <column caption='Solicitudes Evaluadas' datatype='integer' name='[Solicitudes_Evaluadas]' role='measure' type='quantitative' />
+      <column caption='Tasa Aprobación %' datatype='real' name='[Tasa_Aprobacion_Pct]' role='measure' type='quantitative' />
+      <column caption='PD Calibrada Logit' datatype='real' name='[PD_Calibrada_Logit]' role='measure' type='quantitative' />
+      <column caption='PD Observada' datatype='real' name='[PD_Observada]' role='measure' type='quantitative' />
+      <column caption='PSI Banda' datatype='real' name='[PSI_Banda]' role='measure' type='quantitative' />
+      <column caption='DTI Promedio %' datatype='real' name='[DTI_Promedio_Pct]' role='measure' type='quantitative' />
+      <column caption='KS Separación Acumulada' datatype='real' name='[KS_Separacion_Acumulada]' role='measure' type='quantitative' />
+      <column-instance column='[Banda_Score_FICO]' derivation='None' name='[Banda_Score_FICO]' pivot='key' type='dimension' />
+      <column-instance column='[Rango_Puntos]' derivation='None' name='[Rango_Puntos]' pivot='key' type='dimension' />
+      <column-instance column='[Decision_Motor]' derivation='None' name='[Decision_Motor]' pivot='key' type='dimension' />
+      <column-instance column='[Solicitudes_Evaluadas]' derivation='Sum' name='[sum:Solicitudes_Evaluadas:ok]' pivot='key' type='measure' />
+      <column-instance column='[Tasa_Aprobacion_Pct]' derivation='Avg' name='[avg:Tasa_Aprobacion_Pct:ok]' pivot='key' type='measure' />
+      <column-instance column='[PD_Calibrada_Logit]' derivation='Avg' name='[avg:PD_Calibrada_Logit:ok]' pivot='key' type='measure' />
+      <column-instance column='[PD_Observada]' derivation='Avg' name='[avg:PD_Observada:ok]' pivot='key' type='measure' />
+      <column-instance column='[PSI_Banda]' derivation='Sum' name='[sum:PSI_Banda:ok]' pivot='key' type='measure' />
+      <column-instance column='[DTI_Promedio_Pct]' derivation='Avg' name='[avg:DTI_Promedio_Pct:ok]' pivot='key' type='measure' />
+      <column-instance column='[KS_Separacion_Acumulada]' derivation='Max' name='[max:KS_Separacion_Acumulada:ok]' pivot='key' type='measure' />
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='1. Curva de calibración score-PD'>
+      <table>
+        <view>
+          <datasource-dependencies datasource='textscan.1'>
+            <column datatype='string' name='[Banda_Score_FICO]' role='dimension' type='ordinal' />
+            <column datatype='real' name='[avg:PD_Calibrada_Logit:ok]' role='measure' type='quantitative' />
+            <column datatype='real' name='[avg:PD_Observada:ok]' role='measure' type='quantitative' />
+            <column datatype='integer' name='[sum:Solicitudes_Evaluadas:ok]' role='measure' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+      </table>
+    </worksheet>
+    <worksheet name='2. Poder discriminatorio KS'>
+      <table>
+        <view>
+          <datasource-dependencies datasource='textscan.1'>
+            <column datatype='string' name='[Banda_Score_FICO]' role='dimension' type='ordinal' />
+            <column datatype='real' name='[max:KS_Separacion_Acumulada:ok]' role='measure' type='quantitative' />
+            <column datatype='integer' name='[sum:Solicitudes_Evaluadas:ok]' role='measure' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+      </table>
+    </worksheet>
+    <worksheet name='3. Estabilidad PSI por banda'>
+      <table>
+        <view>
+          <datasource-dependencies datasource='textscan.1'>
+            <column datatype='string' name='[Banda_Score_FICO]' role='dimension' type='ordinal' />
+            <column datatype='real' name='[sum:PSI_Banda:ok]' role='measure' type='quantitative' />
+            <column datatype='real' name='[avg:DTI_Promedio_Pct:ok]' role='measure' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+      </table>
+    </worksheet>
+  </worksheets>
 </workbook>

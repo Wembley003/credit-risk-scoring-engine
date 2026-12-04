@@ -1,4 +1,64 @@
-﻿Total Solicitudes Evaluadas = SUM(Fact_Scorecard_WoE_PSI_KS[Solicitudes_Evaluadas])
-PD Promedio Ponderada Scorecard = DIVIDE(SUMX(Fact_Scorecard_WoE_PSI_KS, Fact_Scorecard_WoE_PSI_KS[Solicitudes_Evaluadas] * Fact_Scorecard_WoE_PSI_KS[PD_Calibrada_Logit]), [Total Solicitudes Evaluadas], 0)
-Estadistico KS Maximo = MAX(Fact_Scorecard_WoE_PSI_KS[KS_Separacion_Acumulada])
-PSI Total Scorecard = SUM(Fact_Scorecard_WoE_PSI_KS[PSI_Banda])
+-- Medidas DAX para el modelo de Power BI sobre
+-- Fact_Scorecard_WoE_PSI_KS (tabla estrella por banda de score,
+-- regenerada por scripts/run_validation.py con números reales).
+-- La tabla trae 4 bandas con solicitudes (la banda 05 Super Prime
+-- 740-850 está vacía: esta calibración no alcanza scores arriba de
+-- 689, ver README).
+
+Total Solicitudes Evaluadas =
+    SUM ( Fact_Scorecard_WoE_PSI_KS[Solicitudes_Evaluadas] )
+
+PD Promedio Ponderada Scorecard =
+    DIVIDE (
+        SUMX (
+            Fact_Scorecard_WoE_PSI_KS,
+            Fact_Scorecard_WoE_PSI_KS[Solicitudes_Evaluadas]
+                * Fact_Scorecard_WoE_PSI_KS[PD_Calibrada_Logit]
+        ),
+        [Total Solicitudes Evaluadas],
+        0
+    )
+
+PD Observada Ponderada =
+    DIVIDE (
+        SUMX (
+            Fact_Scorecard_WoE_PSI_KS,
+            Fact_Scorecard_WoE_PSI_KS[Solicitudes_Evaluadas]
+                * Fact_Scorecard_WoE_PSI_KS[PD_Observada]
+        ),
+        [Total Solicitudes Evaluadas],
+        0
+    )
+
+-- Brecha de calibración: PD observada menos PD calibrada, en
+-- puntos porcentuales. Positiva = el motor subestima el default
+-- en esa población (en la sintética de semilla 42, +3.82 pp en
+-- promedio: ver README, sección Resultados).
+Brecha Calibracion PD pp =
+    ( [PD Observada Ponderada] - [PD Promedio Ponderada Scorecard] ) * 100
+
+Estadistico KS Maximo =
+    MAX ( Fact_Scorecard_WoE_PSI_KS[KS_Separacion_Acumulada] )
+
+PSI Total Scorecard =
+    SUM ( Fact_Scorecard_WoE_PSI_KS[PSI_Banda] )
+
+-- Semáforo de estabilidad por el PSI total del scorecard.
+Estatus Estabilidad PSI =
+    SWITCH (
+        TRUE (),
+        [PSI Total Scorecard] < 0.10, "ESTABLE",
+        [PSI Total Scorecard] < 0.25, "VIGILAR",
+        "RECALIBRAR"
+    )
+
+Tasa Aprobacion Ponderada =
+    DIVIDE (
+        SUMX (
+            Fact_Scorecard_WoE_PSI_KS,
+            Fact_Scorecard_WoE_PSI_KS[Solicitudes_Evaluadas]
+                * Fact_Scorecard_WoE_PSI_KS[Tasa_Aprobacion_Pct]
+        ),
+        [Total Solicitudes Evaluadas],
+        0
+    )

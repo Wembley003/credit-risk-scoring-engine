@@ -1,10 +1,40 @@
-﻿---
+# Módulo BI — Power BI y Tableau (`bi_powerbi_tableau/`)
 
-## Executive Business Intelligence Module (`bi_powerbi_tableau/`)
+Capa de gobierno del modelo para Power BI y Tableau Desktop, alimentada
+por la tabla estrella que genera el pipeline Oro
+(`scripts/run_validation.py`).
 
-This repository includes an executive BI calibration & governance layer for **Power BI** and **Tableau Desktop**:
+## Qué hay aquí, sin prometer de más
 
-* **`bi_powerbi_tableau/datasets_estrella/Fact_Scorecard_WoE_PSI_KS.csv`**: Star-schema table across FICO-style score bands (`300–850`), automated decision cutoffs, logit-calibrated $\text{PD}$, Kolmogorov-Smirnov ($\text{KS}$) separation, $\text{WoE}$/$\text{IV}$, and $\text{PSI}$ drift metrics.
-* **`bi_powerbi_tableau/powerbi/Medidas_DAX_Scorecard_WoE_KS.dax`**: DAX measures for application-weighted $\text{PD}$, maximum $\text{KS}$ statistic, and automated $\text{PSI}$ model-drift diagnostics (`<0.10 Stable`, `0.10–0.25 Watch`, `>0.25 Recalibrate`).
-* **`bi_powerbi_tableau/powerbi/Tema_Ejecutivo_Scorecard.json`**: Corporate Power BI JSON theme.
-* **`bi_powerbi_tableau/tableau/Tablero_Calibracion_Scorecard_FICO.twb`**: Native Tableau workbook for score-to-PD calibration curves, KS/ROC discriminatory power, and PSI stability monitoring.
+* **`datasets_estrella/Fact_Scorecard_WoE_PSI_KS.csv`**: tabla estrella
+  por banda de score, regenerada con números reales de la población
+  sintética (desarrollo n=2000 semilla 42, producción n=1000 semilla
+  43). Una fila por banda con solicitudes evaluadas, tasa de
+  aprobación, PD calibrada del motor, PD observada, KS acumulado,
+  PSI de la banda y DTI promedio. La banda 05 Super Prime (740-850)
+  no trae filas: esta calibración no alcanza scores arriba de 689
+  (ver README principal, sección de paridad Java).
+* **`powerbi/Medidas_DAX_Scorecard_WoE_KS.dax`**: medidas DAX sobre
+  esa tabla — PD ponderada, PD observada ponderada, brecha de
+  calibración en puntos porcentuales, KS máximo, PSI total con
+  semáforo (ESTABLE / VIGILAR / RECALIBRAR) y tasa de aprobación
+  ponderada.
+* **`powerbi/Tema_Ejecutivo_Scorecard.json`**: tema corporativo de
+  Power BI (paleta verde/azul).
+* **`tableau/Tablero_Calibracion_Scorecard_FICO.twb`**: libro de
+  Tableau con datasource al CSV estrella y tres hojas con los campos
+  reales: (1) curva de calibración score-PD, (2) poder
+  discriminatorio KS, (3) estabilidad PSI por banda. El `.twb` se
+  escribió con los campos reales del CSV y se verificó como XML bien
+  formado; **no se abrió en Tableau Desktop en esta máquina** — al
+  abrirlo, reconecta el datasource al CSV si la ruta relativa no
+  resuelve.
+
+## Cómo regenerar la tabla estrella
+
+```bash
+python -m scripts.run_validation
+```
+
+Reescribe el CSV y `outputs/validation_results.json` con los números
+de la corrida. Los números del README principal salen de esa corrida.
